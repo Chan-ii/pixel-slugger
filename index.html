@@ -265,59 +265,85 @@ const moundM = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 0.3, 24), too
   }
 }
 
-// ═════════ 2등신 캐릭터 ═════════
-function chibi({ jersey, pants = 0xf4f1ea, cap, skin = 0xffd9b8, aim = false, capType = 'cap' }) {
+// ═════════ 2등신 캐릭터 (둥근 안경·곱슬머리·글러브 스타일) ═════════
+function chibi({ jersey, trim = 0xffffff, pants = 0xf8f6f0, cap, hair = 0x6b4528, glasses = false, glove = false, shoe = 0x2f5bd8, skin = 0xffd9b8, aim = false, helmet = false }) {
   const g = new THREE.Group(), root = new THREE.Group(); g.add(root);
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.6, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25 }));
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.65, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25 }));
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02; g.add(blob);
+  const BK = new THREE.MeshBasicMaterial({ color: 0x1a1030 });
   function leg(x) {
-    const p = new THREE.Group(); p.position.set(x, 0.36, 0);
-    const l = mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.3, 10), pants); l.position.y = -0.15; p.add(l);
-    const f = mesh(new THREE.SphereGeometry(0.15, 10, 8), 0x2a2140); f.scale.set(1, 0.6, 1.5); f.position.set(0, -0.32, 0.06); p.add(f);
+    const p = new THREE.Group(); p.position.set(x, 0.38, 0);
+    const l = mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.3, 10), pants); l.position.y = -0.15; p.add(l);
+    const st = mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.07, 10), trim, { outline: false }); st.position.y = -0.27; p.add(st);
+    const f = mesh(new THREE.SphereGeometry(0.17, 12, 8), shoe); f.scale.set(1, 0.65, 1.6); f.position.set(0, -0.33, 0.08); p.add(f);
     root.add(p); return p;
   }
-  function arm(x) {
-    const p = new THREE.Group(); p.position.set(x, 0.8, 0); const inner = new THREE.Group(); p.add(inner);
-    const len = aim ? 0.55 : 0.4;
-    const a = mesh(new THREE.CylinderGeometry(0.075, 0.07, len, 8), jersey); a.position.y = -len / 2; inner.add(a);
-    const h = mesh(new THREE.SphereGeometry(0.095, 8, 8), skin); h.position.y = -len; inner.add(h);
+  function arm(x, isGlove) {
+    const p = new THREE.Group(); p.position.set(x, 0.82, 0); const inner = new THREE.Group(); p.add(inner);
+    const len = aim ? 0.55 : 0.42;
+    const a = mesh(new THREE.CylinderGeometry(0.085, 0.075, len, 8), jersey); a.position.y = -len / 2; inner.add(a);
+    const cuff = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 8), trim, { outline: false }); cuff.position.y = -len + 0.07; inner.add(cuff);
+    if (isGlove) { const gl = mesh(new THREE.SphereGeometry(0.2, 12, 10), 0xb5733a); gl.scale.set(1, 1.1, 0.65); gl.position.set(0, -len - 0.06, 0.05); inner.add(gl); }
+    else { const h = mesh(new THREE.SphereGeometry(0.1, 8, 8), skin); h.position.y = -len; inner.add(h); }
     if (aim) inner.rotation.x = -Math.PI / 2;
     root.add(p); return p;
   }
-  const legA = leg(0.14), legB = leg(-0.14);
-  const body = mesh(new THREE.SphereGeometry(0.3, 14, 12), jersey); body.scale.set(1, 1.1, 0.8); body.position.y = 0.62; root.add(body);
-  const belt = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.07, 14), 0x2a2140, { outline: false }); belt.position.y = 0.42; root.add(belt);
-  const armA = arm(0.32), armB = arm(-0.32);
-  const head = new THREE.Group(); head.position.y = 1.22; root.add(head);
-  head.add(mesh(new THREE.SphereGeometry(0.47, 24, 18), skin, { ol: 1.05 }));
-  for (const sx of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), new THREE.MeshBasicMaterial({ color: 0x1a1030 })); e.scale.set(1, 1.5, 0.5); e.position.set(sx * 0.17, -0.02, 0.42); head.add(e);
-    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); hl.position.set(sx * 0.17 + 0.02, 0.02, 0.46); head.add(hl);
-    const ck = new THREE.Mesh(new THREE.CircleGeometry(0.06, 10), new THREE.MeshBasicMaterial({ color: 0xff8f8f, transparent: true, opacity: 0.7 })); ck.position.set(sx * 0.29, -0.12, 0.36); ck.lookAt(sx * 0.29 * 3, -0.12, 3); head.add(ck);
+  const legA = leg(0.15), legB = leg(-0.15);
+  const body = mesh(new THREE.SphereGeometry(0.32, 14, 12), jersey); body.scale.set(1, 1.1, 0.82); body.position.y = 0.64; root.add(body);
+  const patch = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshToonMaterial({ color: trim, gradientMap: gradTex })); patch.scale.set(1.5, 0.45, 0.25); patch.position.set(0, 0.66, 0.255); root.add(patch);
+  const collar = mesh(new THREE.TorusGeometry(0.17, 0.04, 6, 14), trim, { outline: false }); collar.rotation.x = Math.PI / 2; collar.position.y = 0.9; root.add(collar);
+  const belt = mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.07, 14), 0x2a2140, { outline: false }); belt.position.y = 0.43; root.add(belt);
+  const armA = arm(0.34, glove), armB = arm(-0.34, false);
+  const head = new THREE.Group(); head.position.y = 1.3; root.add(head);
+  head.add(mesh(new THREE.SphereGeometry(0.5, 26, 20), skin, { ol: 1.05 }));
+  // 머리카락 (곱슬)
+  const hairM = toon(hair);
+  for (let i = 0; i < 14; i++) {
+    const ang = (70 + i * (220 / 13)) * DEG, row = i % 3;
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.15 - row * 0.015, 8, 8), hairM);
+    h.position.set(Math.sin(ang) * 0.47, -0.02 - row * 0.1, Math.cos(ang) * 0.47); head.add(h);
+    const ol = new THREE.Mesh(h.geometry, OUTLINE); ol.scale.setScalar(1.1); h.add(ol);
   }
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 10, Math.PI), new THREE.MeshBasicMaterial({ color: 0x7a2a2a })); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.12, 0.45); head.add(mouth);
-  const capM = mesh(new THREE.SphereGeometry(0.5, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), cap, { ol: 1.05 }); capM.position.y = 0.04; capM.rotation.x = -0.12; head.add(capM);
-  const brim = mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 16, 1, false, -Math.PI / 2, Math.PI), cap, { ol: 1.1 }); brim.position.set(0, 0.07, 0.2); brim.rotation.x = 0.1; head.add(brim);
-  if (capType === 'helmet') { for (const sx of [-1, 1]) { const ear = mesh(new THREE.SphereGeometry(0.14, 8, 8), cap); ear.position.set(sx * 0.46, -0.08, 0.05); head.add(ear); } }
+  for (const [bx, by] of [[-0.24, 0], [0, 0.03], [0.24, 0]]) {
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), hairM); h.position.set(bx, by, 0.47); h.scale.set(1.2, 0.8, 0.8); head.add(h);
+  }
+  // 얼굴
+  for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), BK); e.scale.set(1, 1.4, 0.5); e.position.set(sx * 0.19, -0.08, 0.45); head.add(e);
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); hl.position.set(sx * 0.19 + 0.025, -0.03, 0.5); head.add(hl);
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.03, 0.02), new THREE.MeshBasicMaterial({ color: hair })); br.position.set(sx * 0.2, 0.08 + (sx > 0 ? 0.015 : 0), 0.49); br.rotation.z = sx * -0.25; head.add(br);
+    const ck = new THREE.Mesh(new THREE.CircleGeometry(0.065, 10), new THREE.MeshBasicMaterial({ color: 0xff8f8f, transparent: true, opacity: 0.65 })); ck.position.set(sx * 0.3, -0.2, 0.37); ck.lookAt(sx * 0.9, -0.2, 1.2); head.add(ck);
+    if (glasses) {
+      const rg = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.026, 8, 24), BK); rg.position.set(sx * 0.19, -0.07, 0.47); head.add(rg);
+      const ln = new THREE.Mesh(new THREE.CircleGeometry(0.165, 20), new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.22 })); ln.position.set(sx * 0.19, -0.07, 0.475); head.add(ln);
+    }
+  }
+  if (glasses) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.025), BK); br.position.set(0, -0.04, 0.5); head.add(br); }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 10, Math.PI), new THREE.MeshBasicMaterial({ color: 0x7a2a2a })); mouth.rotation.z = Math.PI; mouth.position.set(0.02, -0.2, 0.46); head.add(mouth);
+  // 모자 / 헬멧
+  const capM = mesh(new THREE.SphereGeometry(0.55, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), cap, { ol: 1.05 }); capM.position.y = 0.06; capM.rotation.x = -0.14; head.add(capM);
+  const brim = mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.05, 18, 1, false, -Math.PI / 2, Math.PI), cap, { ol: 1.1 }); brim.position.set(0, 0.1, 0.22); brim.rotation.x = 0.12; head.add(brim);
+  const emb = new THREE.Mesh(new THREE.CircleGeometry(0.1, 14), new THREE.MeshBasicMaterial({ color: trim })); emb.position.set(0, 0.36, 0.5); emb.rotation.x = -0.55; head.add(emb);
+  if (helmet) for (const sx of [-1, 1]) { const ear = mesh(new THREE.SphereGeometry(0.15, 8, 8), cap); ear.scale.set(0.7, 1, 1); ear.position.set(sx * 0.5, -0.06, 0.04); head.add(ear); }
   return { g, root, head, armA, armB, legA, legB, phase: Math.random() * 6 };
 }
 
-// 등장인물
-const pitcher = chibi({ jersey: 0xe8504a, cap: 0x2a2a6a });
+// 등장인물: 투수·수비수=파랑팀(안경/곱슬머리), 타자=빨강
+const BLUE = { jersey: 0x2f5bd8, cap: 0x2347b8, shoe: 0x2f5bd8 };
+const pitcher = chibi({ ...BLUE, glasses: true, glove: true });
 pitcher.g.position.set(0, 0.3, MOUND_Z); pitcher.g.scale.setScalar(1.25); scene.add(pitcher.g);
-const catcher = chibi({ jersey: 0x3a3a52, cap: 0x2a2a3a, pants: 0x3a3a52, aim: true, capType: 'helmet' });
-catcher.g.position.set(0, 0, 2.7); catcher.g.rotation.y = Math.PI; catcher.root.scale.set(1.05, 0.78, 1.05); scene.add(catcher.g);
-const batter = chibi({ jersey: 0x4a7bd8, cap: 0x1d3a8a, aim: true, capType: 'helmet' });
+const batter = chibi({ jersey: 0xd8403a, cap: 0xb02a2a, shoe: 0xc23430, hair: 0x2b1b12, aim: true, helmet: true });
 batter.g.position.set(-1.45, 0, 0.1); scene.add(batter.g);
 batter.head.rotation.y = Math.PI / 2;     // 몸은 +x, 얼굴은 투수(-z) 방향
 const BATTER_YAW = Math.PI / 2;
-const mitt = mesh(new THREE.SphereGeometry(0.3, 12, 10), 0xb5733a); mitt.scale.set(1, 0.9, 0.6); scene.add(mitt);
+const mitt = mesh(new THREE.SphereGeometry(0.3, 12, 10), 0xb5733a); mitt.scale.set(1, 0.9, 0.6); scene.add(mitt); mitt.visible = false;
 const fielders = [];
 const FPOS = [[17, -21], [8, -33], [-8, -33], [-17, -21], [-38, -62], [0, -76], [38, -62]];
-for (const [x, z] of FPOS) {
-  const f = chibi({ jersey: 0xf4f1ea, cap: 0x3a8a5a, pants: 0xd8d4ee }); f.g.position.set(x, 0, z); f.home = new THREE.Vector3(x, 0, z); f.g.scale.setScalar(1.15);
+const HAIRS = [0x6b4528, 0x2b1b12, 0xb0762f, 0x4a3020];
+FPOS.forEach(([x, z], i) => {
+  const f = chibi({ ...BLUE, glove: true, glasses: i % 3 === 1, hair: HAIRS[i % 4] }); f.g.position.set(x, 0, z); f.home = new THREE.Vector3(x, 0, z); f.g.scale.setScalar(1.15);
   scene.add(f.g); fielders.push(f);
-}
+});
 // 배트
 const batPivot = new THREE.Group(); scene.add(batPivot); batPivot.rotation.order = 'YZX';
 {
@@ -429,7 +455,7 @@ function nextPitch() {
   res = null; camMode = 'home';
   const mp = pitchPos(P.uCatch, new THREE.Vector3()); mitt.position.set(mp.x, Math.max(0.3, mp.y), 1.45); mitt.scale.set(1, 0.9, 0.6);
   fielders.forEach(f => f.g.position.copy(f.home));
-  batPivot.visible = true; swingStart = 0; swingY = PIVOT_Y_STANCE;
+  batPivot.visible = true; batter.g.scale.setScalar(1); batter.g.position.set(-1.45, 0, 0.1); batter.head.rotation.y = Math.PI / 2; batter.root.position.y = 0; batter.root.rotation.x = 0; batter.legA.rotation.x = batter.legB.rotation.x = 0; swingStart = 0; swingY = PIVOT_Y_STANCE;
   ball.visible = false; ballShadow.visible = false; swingLine.visible = false; guide.visible = false;
   state = 'windup'; hint('투수 와인드업…');
 }
@@ -452,7 +478,7 @@ function action(t) {
       if (!P.locked) lockLine(t);
       else if (t - P.lockT > 0.12) swing(t);
       break;
-    case 'result': if (res && res.revealed && T() - res.revealT > 0.5) nextOrOver(); break;
+    case 'result': if (res && res.revealed && T() - res.revealT > 0.5 && (res.type !== 'hr' || T() > res.nextT - 1.3)) nextOrOver(); break;
   }
 }
 function lockLine(t) {
@@ -559,6 +585,7 @@ function prepBatted() {
   if (res.type === 'foul') revealI = Math.min(sim.firstIdx, end);
   res.revealT = idxT(Math.max(0, revealI)) + (res.type === 'hr' ? 0 : 0.15);
   res.nextT = Math.max(res.endT, res.revealT) + 1.6;
+  if (res.type === 'hr') { res.runStart = P.tContact + 0.3; res.runEndT = res.runStart + RUN_TOTAL / RUN_SPEED; res.nextT = Math.max(res.nextT, res.runEndT + 1.6); }
   // 수비수 배정
   let bf = null, bd = 1e9; const tgt = res.out ? res.catchP : path[end];
   fielders.forEach(f => { const d = Math.hypot(f.home.x - tgt.x, f.home.z - tgt.z); if (d < bd) { bd = d; bf = f; } });
@@ -650,7 +677,25 @@ function pitcherAnim(tt, t) {
     a.armB.rotation.x = lerp(-1.9, -0.4, e); a.legA.rotation.x = lerp(-1.25, 0, clamp(tt / 0.3, 0, 1)); a.root.rotation.x = lerp(0.3, 0.1, e);
   }
 }
+const BASEPATH = [[-1.45, 0.1], [19.4, -19.4], [0, -38.8], [-19.4, -19.4], [0, 0.4]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+const SEGS = BASEPATH.slice(1).map((v, i) => BASEPATH[i].distanceTo(v)), RUN_TOTAL = SEGS.reduce((a, b) => a + b, 0), RUN_SPEED = 17;
+function runnerAnim(t) {
+  const s = clamp((t - res.runStart) * RUN_SPEED, 0, RUN_TOTAL), moving = s < RUN_TOTAL;
+  let acc = 0, i = 0; while (i < SEGS.length - 1 && s > acc + SEGS[i]) acc += SEGS[i++];
+  const a = BASEPATH[i], b = BASEPATH[i + 1], f = clamp((s - acc) / SEGS[i], 0, 1);
+  batter.g.position.lerpVectors(a, b, f);
+  const dir = tmpV.copy(b).sub(a); batter.g.rotation.y = Math.atan2(dir.x, dir.z);
+  batter.head.rotation.y = 0; batPivot.visible = false; batter.g.scale.setScalar(1.7);
+  const sw = moving ? Math.sin(t * 20) : 0;
+  batter.legA.rotation.x = sw * 0.9; batter.legB.rotation.x = -sw * 0.9;
+  batter.armA.rotation.set(Math.PI / 2 - sw * 0.9, 0, 0); batter.armB.rotation.set(Math.PI / 2 + sw * 0.9, 0, 0);
+  batter.root.position.y = moving ? Math.abs(Math.sin(t * 10)) * 0.1 : Math.sin(t * 3) * 0.02;
+  batter.root.rotation.x = moving ? 0.15 : 0;
+  if (!moving && !res.cheered) { res.cheered = true; batter.armA.rotation.set(Math.PI, 0, 0); beep(880, .15); }
+  if (!moving) batter.armA.rotation.set(Math.PI + 0.2, 0, 0);
+}
 function batterAnim(t) {
+  if (res && res.type === 'hr' && res.runStart && t >= res.runStart) { runnerAnim(t); return; }
   let theta = -1.7, tilt = 0.9, tw = -0.3, py = PIVOT_Y_STANCE;
   if (swingStart) {
     const p = clamp((t - swingStart) / 0.26, 0, 1);
@@ -663,9 +708,6 @@ function batterAnim(t) {
   batter.armA.lookAt(batPivot.position); batter.armB.lookAt(batPivot.position);
 }
 function catcherAnim(t) {
-  idle(catcher, t, 0.015); catcher.g.updateMatrixWorld(true);
-  catcher.armB.lookAt(mitt.position); catcher.armA.lookAt(new THREE.Vector3(0.3, 0.6, 2.3));
-  catcher.armA.updateMatrixWorld(true);
 }
 
 // ═════════ 메인 루프 ═════════
@@ -705,7 +747,7 @@ function frame() {
   }
   batterAnim(now);
   // 수비수 이동
-  if (res && res.batted && res.fielder && now > res.batT0 + 0.25) {
+  if (res && res.batted && res.type !== 'hr' && res.fielder && now > res.batT0 + 0.25) {
     const f = res.fielder.g.position, tg = res.fTarget, dx = tg.x - f.x, dz = tg.z - f.z, d = Math.hypot(dx, dz);
     if (d > 0.3) { const st = Math.min(d, 11 * dt); f.x += dx / d * st; f.z += dz / d * st; res.fielder.g.rotation.y = Math.atan2(dx, dz); }
   }
@@ -724,8 +766,7 @@ function updateBall(now, dt) {
       camMode = 'chase'; shake = res.s > 0.7 ? 0.3 : 0.12;
       beep(res.s > 0.7 ? 900 : 500, .08, 'square', .08, -300); trailReset(0xffd54a);
     } else if (u >= P.uCatch) {
-      P.ballMode = 'mitt'; beep(140, .12, 'square', .09); mitt.scale.set(1.3, 1.1, 0.8); shake = 0.05;
-      ball.position.copy(mitt.position);
+      P.ballMode = 'mitt'; beep(140, .12, 'square', .09); shake = 0.05; ball.visible = false;
     }
   } else if (P.ballMode === 'batted') {
     const path = res.sim.path, fi = Math.min(res.end, (now - res.batT0) * 60 * SP), i0 = Math.floor(fi), i1 = Math.min(i0 + 1, res.end);
@@ -746,9 +787,12 @@ function updateBall(now, dt) {
 }
 function updateCamera(now, dt) {
   let pos = CAM_HOME, look = LOOK_HOME, kp = 1 - Math.pow(0.002, dt), kl = kp * 1.3;
-  if (camMode === 'chase' && P && P.ballMode !== 'hidden') {
+  if (camMode === 'chase' && res && res.type === 'hr' && now > res.revealT + 0.5) { camMode = 'runner'; say('', '', ''); hint('🏃 홈런! 베이스를 돌아 홈으로~'); }
+  if (camMode === 'runner') {
+    pos = new THREE.Vector3(0, 36, 17); look = new THREE.Vector3(0, 0, -18); kp = 1 - Math.pow(0.02, dt); kl = kp;
+  } else if (camMode === 'chase' && P && P.ballMode !== 'hidden') {
     const b = ball.position;
-    pos = new THREE.Vector3(b.x * 0.5, Math.max(3.6, b.y * 0.3 + 4.4), b.z + 22);
+    pos = new THREE.Vector3(b.x * 0.5, Math.max(3.6, b.y * 0.3 + 4.4) + (b.z < -45 ? 8 : 0), Math.max(b.z + 22, -42));
     look = b.clone(); look.z -= 3;
     kp = 1 - Math.pow(0.0004, dt); kl = 1 - Math.pow(0.00001, dt);
   }
