@@ -362,6 +362,12 @@ const zoneGrp = new THREE.Group(); scene.add(zoneGrp);
   const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
   zoneGrp.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 })));
 }
+const guide = new THREE.Group(); scene.add(guide); guide.visible = false;
+{
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 40), new THREE.MeshBasicMaterial({ color: 0x6fe07a, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthTest: false }));
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(0.2, 40), new THREE.MeshBasicMaterial({ color: 0x6fe07a, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthTest: false }));
+  ring.renderOrder = fill.renderOrder = 5; guide.add(ring, fill); guide.position.z = 0.02;
+}
 const swingLine = new THREE.Group(); scene.add(swingLine);
 const slCore = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: 0xffd54a }));
 const slBack = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.11, 0.03), new THREE.MeshBasicMaterial({ color: 0x1a1030 })); slBack.position.z = -0.01;
@@ -419,12 +425,12 @@ function nextPitch() {
   const side = def.side * (Math.random() < 0.5 ? -1 : 1);
   const C = new THREE.Vector3(mid.x + side, mid.y + def.arc, mid.z);
   P = { kind, kmh, name: def.name, D, tRel, tC: tRel + D, Tg, C, sweep: Math.max(0.55, 0.85 - lvl * 0.015),
-    locked: false, lockY: 0, lockT: 0, swung: false, ballMode: 'hidden', uCatch: 1 + 1.45 / 14.4 };
+    guideX: tx + rand(-0.09, 0.09), guideY: ty + rand(-0.09, 0.09), locked: false, lockY: 0, lockT: 0, swung: false, ballMode: 'hidden', uCatch: 1 + 1.45 / 14.4 };
   res = null; camMode = 'home';
   const mp = pitchPos(P.uCatch, new THREE.Vector3()); mitt.position.set(mp.x, Math.max(0.3, mp.y), 1.45); mitt.scale.set(1, 0.9, 0.6);
   fielders.forEach(f => f.g.position.copy(f.home));
   batPivot.visible = true; swingStart = 0; swingY = PIVOT_Y_STANCE;
-  ball.visible = false; ballShadow.visible = false; swingLine.visible = false;
+  ball.visible = false; ballShadow.visible = false; swingLine.visible = false; guide.visible = false;
   state = 'windup'; hint('투수 와인드업…');
 }
 function pitchPos(u, out) {
@@ -673,12 +679,14 @@ function frame() {
       pitcherAnim(now - P.tRel, now);
       if (now >= P.tRel) {
         state = 'flight'; P.ballMode = 'pitch'; ball.scale.setScalar(1); ball.visible = true; ballShadow.visible = true; swingLine.visible = true;
+        guide.position.set(P.guideX, P.guideY, 0.02); guide.visible = true;
         slCore.material.color.set(0xffd54a); slGlow.material.color.set(0xffd54a);
         el.info.textContent = `${P.name} ${P.kmh}km/h`; el.info.style.display = 'block';
-        hint('SPACE! 스윙 라인을 멈춰 공이 지나갈 높이에 맞추세요'); beep(330, .05);
+        hint('초록 원 = 공이 지나갈 대략적인 위치! SPACE로 라인을 멈추세요'); beep(330, .05);
       }
     } else pitcherAnim(now - P.tRel, now);
     if (state === 'flight' || state === 'result') {
+      guide.visible = !P.swung; guide.scale.setScalar(1 + Math.sin(now * 8) * 0.06);
       // 스윙 라인
       if (state === 'flight') {
         if (!P.locked) {
