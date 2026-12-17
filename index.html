@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>픽셀 슬러거 · PIXEL SLUGGER</title>
+<meta name="description" content="스페이스바 두 번으로 승부! 높이와 타이밍을 맞추는 도트 야구 타격 게임">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231d1a33'/%3E%3Ccircle cx='8' cy='8' r='5' fill='%23fff'/%3E%3Crect x='6' y='5' width='1' height='6' fill='%23e8504a'/%3E%3Crect x='9' y='5' width='1' height='6' fill='%23e8504a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<style>
+  :root{
+    --bg:#1d1a33; --panel:#2a2650; --line:#0f0d20; --ink:#fff7e6; --muted:#a9a3d6;
+    --red:#e8504a; --yellow:#ffd54a; --green:#6fe07a; --blue:#6aa8ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Galmuri11','Galmuri9',ui-monospace,Menlo,monospace;
+    background:var(--bg);color:var(--ink);min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;padding:16px 10px 40px;
+    -webkit-user-select:none;user-select:none;touch-action:manipulation;
+  }
+  h1{font-size:clamp(22px,6vw,32px);color:var(--yellow);text-shadow:3px 3px 0 var(--line);letter-spacing:1px;text-align:center}
+  .sub{color:var(--muted);margin:6px 0 12px;font-size:13px;text-align:center}
+  .hud{
+    width:min(96vw,640px);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;
+  }
+  .hud div{background:var(--panel);border:3px solid var(--line);padding:5px 4px;text-align:center;font-size:12px;color:var(--muted)}
+  .hud b{display:block;font-size:18px;color:var(--ink);margin-top:2px;letter-spacing:2px}
+  .dot{color:#3d3868}.dot.on.s{color:var(--yellow)}.dot.on.o{color:var(--red)}
+  .stage{
+    position:relative;width:min(96vw,640px);aspect-ratio:4/3;border:5px solid var(--line);
+    box-shadow:6px 6px 0 var(--line);background:#000;overflow:hidden;
+  }
+  canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+  #banner{
+    position:absolute;left:0;right:0;top:36%;text-align:center;pointer-events:none;
+    font-size:clamp(26px,9vw,56px);color:var(--yellow);text-shadow:4px 4px 0 var(--line),-2px -2px 0 var(--line),2px -2px 0 var(--line),-2px 2px 0 var(--line);
+    opacity:0;transform:scale(.6);
+  }
+  #banner.show{animation:pop .35s ease-out forwards}
+  @keyframes pop{0%{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.15)}100%{opacity:1;transform:scale(1)}}
+  #detail{
+    position:absolute;left:0;right:0;top:56%;text-align:center;pointer-events:none;
+    font-size:clamp(11px,2.6vw,15px);color:var(--ink);text-shadow:2px 2px 0 var(--line);min-height:1.5em;
+  }
+  #pitchInfo{
+    position:absolute;left:8px;top:8px;font-size:clamp(10px,2.6vw,14px);color:var(--ink);
+    background:rgba(15,13,32,.75);border:2px solid var(--line);padding:3px 8px;display:none;
+  }
+  #hint{
+    position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:clamp(11px,2.8vw,15px);
+    color:var(--yellow);text-shadow:2px 2px 0 var(--line);pointer-events:none;
+  }
+  .overlay{
+    position:absolute;inset:0;background:rgba(15,13,32,.88);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:10px;padding:14px;text-align:center;
+  }
+  .overlay.hidden{display:none}
+  .overlay h2{font-size:clamp(20px,5vw,28px);color:var(--yellow);text-shadow:3px 3px 0 var(--line)}
+  .overlay p{font-size:clamp(11px,2.6vw,14px);line-height:1.7;color:var(--ink)}
+  .overlay p b{color:var(--yellow)}
+  .pixbtn{
+    font:inherit;font-size:18px;color:#2b1b00;background:var(--yellow);
+    border:4px solid var(--line);padding:10px 28px;cursor:pointer;margin-top:4px;
+    box-shadow:0 6px 0 #b8860b,0 6px 0 4px var(--line);transition:transform .05s,box-shadow .05s;
+  }
+  .pixbtn:active:not(:disabled){transform:translateY(6px);box-shadow:0 0 0 #b8860b,0 0 0 4px var(--line)}
+  .pixbtn:disabled{opacity:.5;cursor:default}
+  #swingBtn{
+    width:min(96vw,640px);margin-top:14px;font-size:22px;padding:16px;background:var(--red);color:#fff;
+    box-shadow:0 6px 0 #922a26,0 6px 0 4px var(--line);
+  }
+  #swingBtn small{display:block;font-size:11px;opacity:.85;margin-top:3px}
+  input#nick{
+    font:inherit;font-size:16px;padding:8px 10px;width:170px;text-align:center;background:var(--bg);color:var(--ink);
+    border:3px solid var(--line);outline:none;user-select:text;-webkit-user-select:text;
+  }
+  input#nick:focus{border-color:var(--yellow)}
+  section.box{
+    width:min(96vw,640px);margin-top:18px;background:var(--panel);border:4px solid var(--line);
+    padding:12px 14px;box-shadow:6px 6px 0 var(--line);
+  }
+  section.box h2{font-size:15px;color:var(--yellow);margin-bottom:8px;display:flex;justify-content:space-between}
+  section.box h2 small{color:var(--muted);font-size:11px}
+  ol.rank{list-style:none;font-size:13px}
+  ol.rank li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:2px dashed var(--line)}
+  ol.rank li:last-child{border:none}
+  ol.rank li span:last-child{color:var(--yellow)}
+  ol.rank li.me{color:var(--green)}
+  .rule{font-size:12px;color:var(--muted);line-height:1.8}
+  .rule b{color:var(--ink)}
+</style>
+</head>
+<body>
+  <h1>⚾ PIXEL SLUGGER</h1>
+  <p class="sub">스페이스바 두 번으로 승부! 높이 → 타이밍</p>
+
+  <div class="hud">
+    <div>SCORE<b id="score">0</b></div>
+    <div>BEST<b id="best">0</b></div>
+    <div>STRIKE<b id="strikes"></b></div>
+    <div>OUT<b id="outs"></b></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="320" height="240"></canvas>
+    <div id="pitchInfo"></div>
+    <div id="banner"></div>
+    <div id="detail"></div>
+    <div id="hint"></div>
+
+    <div class="overlay" id="startOv">
+      <h2>PIXEL SLUGGER</h2>
+      <p>
+        <b>① 높이</b> 아래에서 올라오는 <b>스윙 라인</b>을 스페이스바로 멈춰 공 높이에 맞추세요.<br>
+        <b>② 타이밍</b> 날아오는 공이 가장 커지는 순간 스페이스바로 스윙!<br>
+        3아웃이면 게임 종료. 홈런 4점 · 2루타 2점 · 안타 1점
+      </p>
+      <button class="pixbtn" id="startBtn">PLAY BALL!</button>
+      <p style="color:var(--muted);font-size:12px">SPACE / ENTER / 화면 터치</p>
+    </div>
+
+    <div class="overlay hidden" id="overOv">
+      <h2>GAME OVER</h2>
+      <p id="overText"></p>
+      <div id="submitRow">
+        <input id="nick" maxlength="10" placeholder="닉네임 (10자)" autocomplete="off">
+        <button class="pixbtn" id="submitBtn" style="font-size:14px;padding:8px 14px;margin:0 0 0 4px">랭킹 등록</button>
+      </div>
+      <button class="pixbtn" id="againBtn">다시 하기</button>
+    </div>
+  </div>
+
+  <button class="pixbtn" id="swingBtn">SWING!<small>SPACE / TAP</small></button>
+
+  <section class="box">
+    <h2>🏆 모두의 TOP 10 <small id="rankState"></small></h2>
+    <ol class="rank" id="rank"><li><span>불러오는 중…</span><span></span></li></ol>
+  </section>
+
+  <section class="box">
+    <h2>HOW TO PLAY</h2>
+    <p class="rule">
+      <b>높이</b>: 스윙 라인이 공의 중심에서 벌어질수록 빗맞아요. 라인이 공보다 위면 땅볼, 아래면 뜬공이 됩니다.<br>
+      <b>타이밍</b>: 공이 가장 커지는 순간이 정타. 직구는 빠르게, 커브·체인지업은 느리게 날아와요.<br>
+      <b>판정</b>: 둘 다 정확하면 홈런! 어긋날수록 안타 → 아웃 → 파울 → 헛스윙. 스윙을 안 하면 스트라이크!
+    </p>
+  </section>
+
+<script src="config.js"></script>
+<script>
+(() => {
+'use strict';
+// ───────── 설정 ─────────
+const W = 320, H = 240;
+const Z = { x: 116, y: 88, w: 88, h: 92 };           // 스트라이크 존
+const RANGE_TOP = Z.y - 14, RANGE_BOT = Z.y + Z.h + 14; // 스윙 라인 이동 범위
+const BALL_R = 7;
+const H_MISS = 0.25;      // 높이 오차(존 높이 대비) 한계
+const T_HIT = 100, T_FOUL = 150;  // 타이밍 한계(ms)
+const PITCHES = {
+  fast:   { name: '직구',     min: 138, max: 154, w: 5 },
+  change: { name: '체인지업', min: 118, max: 132, w: 2 },
+  curve:  { name: '커브',     min: 100, max: 116, w: 3 },
+};
+const durFor = kmh => 0.55 + (160 - kmh) * 0.012; // 구속 → 비행 시간(초)
+
+// ───────── DOM ─────────
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const el = { score: $('score'), best: $('best'), strikes: $('strikes'), outs: $('outs'),
+  banner: $('banner'), detail: $('detail'), hint: $('hint'), info: $('pitchInfo'),
+  startOv: $('startOv'), overOv: $('overOv'), overText: $('overText'),
+  nick: $('nick'), submitBtn: $('submitBtn'), submitRow: $('submitRow'),
+  rank: $('rank'), rankState: $('rankState') };
+
+// ───────── 상태 ─────────
+let state = 'title';   // title | windup | aim | lock | fly | result | over
+let G = null;          // 게임 데이터
+let P = null;          // 현재 투구
+let res = null;        // 투구 결과
+let tState = 0;        // 현재 상태 진입 시각
+let best = +localStorage.getItem('slugger_best') || 0;
+let rng = mulberry(Date.now() & 0xffffffff);
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rand = (a, b) => a + rng() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// 배경 관중 점 (고정)
+const crowd = Array.from({ length: 150 }, () => ({ x: rng()*W|0, y: 6 + (rng()*52|0), c: ['#e8504a','#ffd54a','#6aa8ff','#fff7e6','#8e5bd0'][rng()*5|0] }));
+
+// ───────── 사운드 ─────────
+let ac = null;
+function beep(f, d = .08, type = 'square', vol = .06, slide = 0) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = f;
+    if (slide) o.frequency.linearRampToValueAtTime(f + slide, ac.currentTime + d);
+    g.gain.value = vol; g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  } catch (e) {}
+}
+
+// ───────── HUD ─────────
+function dots(n, max, cls) {
+  let s = ''; for (let i = 0; i < max; i++) s += `<span class="dot ${i < n ? 'on' : ''} ${cls}">●</span>`; return s;
+}
+function updateHud() {
+  el.score.textContent = G ? G.score : 0;
+  el.best.textContent = best;
+  el.strikes.innerHTML = dots(G ? G.strikes : 0, 2, 's');
+  el.outs.innerHTML = dots(G ? G.outs : 0, 3, 'o');
+}
+function say(banner, color, detail) {
+  el.banner.classList.remove('show'); void el.banner.offsetWidth;
+  el.banner.textContent = banner || ''; el.banner.style.color = color || '';
+  if (banner) el.banner.classList.add('show'); else el.banner.style.opacity = 0;
+  el.detail.textContent = detail || '';
+}
+const hint = t => el.hint.textContent = t || '';
+
+// ───────── 게임 흐름 ─────────
+function startGame() {
+  G = { score: 0, strikes: 0, outs: 0, n: 0, hr: 0, hits: 0 };
+  el.startOv.classList.add('hidden'); el.overOv.classList.add('hidden');
+  updateHud(); nextPitch();
+}
+function nextPitch() {
+  say('', '', '');
+  el.info.style.display = 'none';
+  const lvl = Math.min(G.n, 20);
+  // 구종 선택
+  const keys = Object.keys(PITCHES); let tot = keys.reduce((s, k) => s + PITCHES[k].w, 0), r = rand(0, tot), kind = 'fast';
+  for (const k of keys) { r -= PITCHES[k].w; if (r <= 0) { kind = k; break; } }
+  const def = PITCHES[kind];
+  const kmh = Math.round(rand(def.min, def.max + (kind === 'fast' ? lvl * 0.4 : 0)));
+  P = {
+    kind, kmh, name: def.name, dur: durFor(kmh),
+    fx: rand(0.15, 0.85), fy: rand(0.15, 0.85),         // 존 안 공 위치(0~1)
+    sweep: Math.max(0.7, 1.15 - lvl * 0.02),             // 스윙 라인 한 번 올라오는 시간(초)
+    lineP: 0, lineLockP: 0, swung: false,
+  };
+  P.bx = Z.x + P.fx * Z.w; P.by = Z.y + P.fy * Z.h;
+  go('windup');
+  hint('투수 와인드업…');
+}
+function go(s) { state = s; tState = performance.now(); }
+
+function lineY(p) { return RANGE_BOT - p * (RANGE_BOT - RANGE_TOP); }
+
+// 입력 처리 (시각 t 는 performance.now 기준)
+function action(t) {
+  switch (state) {
+    case 'title': startGame(); break;
+    case 'aim': {
+      P.lineLockP = P.lineP; P.lockT = t; go('lock'); tState = t;
+      P.flyT = t + 300; P.contactT = P.flyT + P.dur * 1000;
+      el.info.style.display = 'block';
+      el.info.textContent = `${P.name} ${P.kmh}km/h`;
+      beep(520, .06); hint('공이 커지는 순간 SPACE!');
+      break;
+    }
+    case 'lock': if (t - P.lockT > 150) swing(t); break;
+    case 'fly': swing(t); break;
+    case 'result': if (performance.now() - tState > 700) afterResult(); break;
+  }
+}
+
+function swing(t) {
+  if (P.swung) return;
+  P.swung = true; P.swingT = t;
+  const tErr = t - P.contactT;                       // ms (음수=빠름)
+  const lY = lineY(P.lineLockP);
+  const dy = (lY - P.by) / Z.h;                      // 음수=라인이 공보다 위
+  resolve({ tErr, dy, swung: true });
+}
+function resolve({ tErr, dy, swung }) {
+  let r = { tErr, dy, swung, type: '', label: '', color: '', pts: 0, strike: false, out: false, hit: false };
+  const dir = tErr < 0 ? -1 : 1;                     // 빠르면 왼쪽, 늦으면 오른쪽
+  r.dir = dir;
+  const hErr = Math.abs(dy), tAbs = Math.abs(tErr);
+  if (!swung) {
+    r.type = 'take'; r.label = '스트라이크!'; r.color = '#ffb347'; r.strike = true;
+  } else if (hErr > H_MISS || tAbs > T_FOUL) {
+    r.type = 'whiff'; r.label = '헛스윙!'; r.color = '#ffb347'; r.strike = true;
+  } else if (tAbs > T_HIT) {
+    r.type = 'foul'; r.label = '파울!'; r.color = '#a9a3d6'; r.strike = true; r.foul = true;
+  } else {
+    const s = 0.5 * (1 - hErr / H_MISS) + 0.5 * (1 - tAbs / T_HIT);
+    r.s = s;
+    if (s > 0.8)       { r.type = 'hr';     r.label = '홈런!!';  r.color = '#ffd54a'; r.pts = 4; r.hit = true; }
+    else if (s > 0.62) { r.type = 'double'; r.label = '2루타!';  r.color = '#6fe07a'; r.pts = 2; r.hit = true; }
+    else if (s > 0.4)  { r.type = 'single'; r.label = '안타!';   r.color = '#6aa8ff'; r.pts = 1; r.hit = true; }
+    else if (dy < 0)   { r.type = 'ground'; r.label = '땅볼 아웃'; r.color = '#e8504a'; r.out = true; }
+    else               { r.type = 'fly';    r.label = '뜬공 아웃'; r.color = '#e8504a'; r.out = true; }
+  }
+  res = r;
+  // 점수/카운트 반영
+  if (r.hit) { G.score += r.pts; G.hits++; if (r.type === 'hr') G.hr++; G.strikes = 0; }
+  else if (r.out) { G.outs++; G.strikes = 0; }
+  else if (r.strike) {
+    if (r.foul) { if (G.strikes < 2) G.strikes++; }
+    else { G.strikes++; if (G.strikes >= 3) { r.label = '삼진 아웃!'; r.color = '#e8504a'; G.outs++; G.strikes = 0; r.out = true; } }
+  }
+  G.n++;
+  // 상세 피드백
+  let d = '';
+  if (swung) {
+    const px = Math.round(hErr * Z.h);
+    d = `높이 ${px < 2 ? '정확!' : (dy < 0 ? '위로 ' : '아래로 ') + px + 'px'}  ·  타이밍 ${tAbs < 15 ? '완벽!' : (tErr < 0 ? '빠름 ' : '늦음 ') + Math.round(tAbs) + 'ms'}`;
+  } else d = '스윙을 하지 않았어요';
+  say(r.label, r.color, d);
+  updateHud();
+  fx(r);
+  go('result'); hint('');
+}
+function fx(r) {
+  if (r.type === 'hr') { beep(660, .1); setTimeout(() => beep(880, .1), 90); setTimeout(() => beep(1180, .25, 'square', .07), 180); flash = 1; }
+  else if (r.hit) { beep(600, .08); setTimeout(() => beep(800, .12), 70); }
+  else if (r.out) beep(180, .25, 'sawtooth', .05, -80);
+  else if (r.type === 'foul') beep(300, .1);
+  else beep(220, .12, 'square', .05, -60);
+}
+function afterResult() {
+  if (G.outs >= 3) return gameOver();
+  nextPitch();
+}
+
+// ───────── 게임 오버 / 랭킹 ─────────
+const SB = window.SUPABASE_CONFIG || {};
+const sbOn = !!(SB.url && SB.anonKey);
+const sbHead = sbOn ? { apikey: SB.anonKey, Authorization: 'Bearer ' + SB.anonKey, 'Content-Type': 'application/json' } : {};
+let submitted = false;
+
+function gameOver() {
+  go('over'); say('', '', ''); hint(''); el.info.style.display = 'none';
+  const isBest = G.score > best;
+  if (isBest) { best = G.score; localStorage.setItem('slugger_best', best); }
+  updateHud();
+  el.overText.innerHTML = `최종 점수 <b style="font-size:1.6em">${G.score}</b>점${isBest ? ' 🎉 <b>NEW BEST!</b>' : ''}<br>홈런 ${G.hr} · 안타 ${G.hits} · ${G.n}구`;
+  el.nick.value = localStorage.getItem('slugger_nick') || '';
+  submitted = false; el.submitBtn.disabled = false; el.submitBtn.textContent = '랭킹 등록';
+  el.submitRow.style.display = sbOn && G.score > 0 ? 'block' : 'none';
+  el.overOv.classList.remove('hidden');
+  beep(300, .2, 'triangle'); setTimeout(() => beep(220, .3, 'triangle'), 200);
+}
+async function submitScore() {
+  if (submitted || !sbOn) return;
+  const nick = el.nick.value.trim().slice(0, 10);
+  if (!nick) { el.nick.focus(); return; }
+  submitted = true; el.submitBtn.disabled = true; el.submitBtn.textContent = '등록 중…';
+  localStorage.setItem('slugger_nick', nick);
+  try {
+    const r = await fetch(SB.url + '/rest/v1/slugger_scores', { method: 'POST', headers: { ...sbHead, Prefer: 'return=minimal' },
+      body: JSON.stringify({ nickname: nick, score: G.score, homeruns: G.hr, hits: G.hits }) });
+    if (!r.ok) throw new Error(r.status);
+    el.submitBtn.textContent = '등록 완료!';
+    loadRank(nick, G.score);
+  } catch (e) {
+    submitted = false; el.submitBtn.disabled = false; el.submitBtn.textContent = '다시 시도';
+  }
+}
+async function loadRank(meNick, meScore) {
+  if (!sbOn) { el.rank.innerHTML = '<li><span>랭킹이 꺼져 있어요</span><span></span></li>'; return; }
+  try {
+    const r = await fetch(SB.url + '/rest/v1/slugger_top?select=nickname,score,homeruns', { headers: sbHead });
+    if (!r.ok) throw new Error(r.status);
+    const rows = await r.json();
+    el.rank.innerHTML = '';
+    if (!rows.length) el.rank.innerHTML = '<li><span>아직 기록이 없어요. 1등에 도전!</span><span></span></li>';
+    let marked = false;
+    rows.forEach((row, i) => {
+      const li = document.createElement('li');
+      const a = document.createElement('span'), b = document.createElement('span');
+      a.textContent = `${i + 1}. ${row.nickname}  (HR ${row.homeruns})`; b.textContent = row.score + '점';
+      if (!marked && meNick && row.nickname === meNick && row.score === meScore) { li.className = 'me'; marked = true; }
+      li.append(a, b); el.rank.appendChild(li);
+    });
+    el.rankState.textContent = '';
+  } catch (e) { el.rankState.textContent = '불러오기 실패'; }
+}
+
+// ───────── 렌더링 ─────────
+let flash = 0;
+function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x | 0, y | 0, w | 0, h | 0); }
+function disc(cx, cy, r, c) {
+  ctx.fillStyle = c; r = Math.max(1, Math.round(r));
+  for (let dy = -r; dy <= r; dy++) { const dx = Math.floor(Math.sqrt(r * r + 0.5 - dy * dy)); ctx.fillRect(Math.round(cx) - dx, Math.round(cy) + dy, dx * 2 + 1, 1); }
+}
+function ball(cx, cy, r) {
+  disc(cx, cy, r + 1, '#0f0d20'); disc(cx, cy, r, '#fff7e6');
+  if (r >= 4) { rect(cx - r * 0.45, cy - r * 0.5, 1, r, '#e8504a'); rect(cx + r * 0.45, cy - r * 0.5, 1, r, '#e8504a'); }
+}
+function drawBackground() {
+  rect(0, 0, W, H, '#1d1a33');
+  crowd.forEach(d => rect(d.x, d.y, 2, 2, d.c));
+  rect(0, 62, W, 10, '#0f0d20'); rect(0, 64, W, 2, '#3a6b3a');
+  for (let i = 0; i < 9; i++) rect(0, 72 + i * 19, W, 19, i % 2 ? '#2f7d3a' : '#348a41');
+  // 내야 흙
+  rect(60, 170, 200, 70, '#b5793d'); rect(40, 190, 240, 50, '#b5793d');
+  rect(140, 100, 40, 12, '#b5793d');                       // 마운드
+  rect(150, 104, 20, 2, '#fff7e6');
+  // 투수
+  const wp = state === 'windup' ? (performance.now() - tState) / 650 : 1;
+  const px = 160, py = 82;
+  rect(px - 3, py - 14, 6, 4, '#e8504a');                 // 모자
+  rect(px - 3, py - 10, 6, 4, '#ffd9a8');                 // 얼굴
+  rect(px - 4, py - 6, 8, 8, '#fff7e6');                  // 상의
+  rect(px - 4, py + 2, 3, 6, '#cfc8e8'); rect(px + 1, py + 2, 3, 6, '#cfc8e8');
+  if (wp < 1) rect(px - 6 + (wp * 4 | 0), py - 16 - (Math.sin(wp * Math.PI) * 6 | 0), 2, 7, '#ffd9a8'); // 팔 들기
+  else rect(px + 4, py - 6, 2, 6, '#ffd9a8');
+  // 타자 (왼쪽)
+  rect(66, 150, 12, 6, '#e8504a'); rect(68, 156, 8, 6, '#ffd9a8'); rect(64, 162, 16, 20, '#fff7e6');
+  rect(64, 182, 6, 16, '#cfc8e8'); rect(74, 182, 6, 16, '#cfc8e8'); rect(60, 196, 10, 4, '#0f0d20'); rect(72, 196, 10, 4, '#0f0d20');
+  // 홈플레이트
+  rect(146, 208, 28, 6, '#fff7e6'); rect(150, 214, 20, 4, '#fff7e6'); rect(154, 218, 12, 3, '#fff7e6');
+}
+function drawZone() {
+  rect(Z.x, Z.y, Z.w, Z.h, 'rgba(255,255,255,0.07)');
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  for (let i = 1; i < 3; i++) {
+    for (let y = Z.y; y < Z.y + Z.h; y += 4) ctx.fillRect(Z.x + (Z.w / 3 * i | 0), y, 1, 2);
+    for (let x = Z.x; x < Z.x + Z.w; x += 4) ctx.fillRect(x, Z.y + (Z.h / 3 * i | 0), 2, 1);
+  }
+  const c = '#fff7e6';
+  rect(Z.x - 2, Z.y - 2, Z.w + 4, 2, c); rect(Z.x - 2, Z.y + Z.h, Z.w + 4, 2, c);
+  rect(Z.x - 2, Z.y - 2, 2, Z.h + 4, c); rect(Z.x + Z.w, Z.y - 2, 2, Z.h + 4, c);
+}
+function drawSwingLine(y, locked, hitFlash) {
+  const x0 = Z.x - 26, x1 = Z.x + Z.w + 26;
+  rect(x0, y - 2, x1 - x0, 5, '#0f0d20');
+  rect(x0 + 1, y - 1, x1 - x0 - 2, 3, hitFlash ? '#ffffff' : (locked ? '#ff7a45' : '#ffd54a'));
+  // 눈금 화살표
+  rect(x0 - 5, y - 1, 4, 3, '#ffd54a'); rect(x1 + 1, y - 1, 4, 3, '#ffd54a');
+}
+// 결과 비행 애니메이션: u 0~1
+function resultBall(u) {
+  const r = res, x0 = P.bx, y0 = P.by, d = r.dir;
+  let x, y, s, peak = 0;
+  switch (r.type) {
+    case 'hr':     x = x0 + d * 40; y = 8;   s = 0.12; peak = 80; break;
+    case 'double': x = x0 + d * 70; y = 58;  s = 0.25; peak = 40; break;
+    case 'single': x = x0 + d * 50; y = 100; s = 0.4;  peak = 14; break;
+    case 'ground': x = x0 + d * 24; y = 120; s = 0.5;  peak = 0;  break;
+    case 'fly':    x = x0 + d * 20; y = 70;  s = 0.3;  peak = 46; break;
+    case 'foul':   x = x0 + d * 150; y = 40; s = 0.25; peak = 30; break;
+    default:       x = x0; y = y0 + 40; s = 1.5; peak = 0;       // 헛스윙/루킹: 포수 쪽으로
+  }
+  const px = x0 + (x - x0) * u, py = y0 + (y - y0) * u - 4 * peak * u * (1 - u) + (r.type === 'ground' ? -Math.abs(Math.sin(u * 14)) * 8 * (1 - u) : 0);
+  const sc = 1 + (s - 1) * u;
+  ball(px, py, BALL_R * sc);
+}
+function ballScale(t) { return 0.22 + 0.78 * Math.pow(clamp(t, 0, 1.3), 1.6); }
+
+function frame() {
+  const now = performance.now();
+  drawBackground();
+  drawZone();
+
+  if (state === 'windup') {
+    if (now - tState > 650) { go('aim'); P.aimStart = now; hint('SPACE로 스윙 라인 높이를 멈추세요!'); beep(330, .05); }
+  }
+  if (state === 'aim') {
+    const el_ = (now - P.aimStart) / 1000;
+    P.lineP = (el_ / P.sweep) % 1;
+    if (el_ > P.sweep * 3.2) { action(now); }             // 너무 오래 걸리면 자동 정지
+    // 공 위치 표시 (코너 브라켓 + 깜빡임)
+    const k = (now / 120 | 0) % 2;
+    const bx = P.bx, by = P.by, br = 9;
+    const bc = k ? '#ffd54a' : '#fff7e6';
+    rect(bx - br - 2, by - br - 2, 4, 1, bc); rect(bx - br - 2, by - br - 2, 1, 4, bc);
+    rect(bx + br - 1, by - br - 2, 4, 1, bc); rect(bx + br + 2, by - br - 2, 1, 4, bc);
+    rect(bx - br - 2, by + br + 2, 4, 1, bc); rect(bx - br - 2, by + br - 1, 1, 4, bc);
+    rect(bx + br - 1, by + br + 2, 4, 1, bc); rect(bx + br + 2, by + br - 1, 1, 4, bc);
+    ball(bx, by, BALL_R * 0.55);
+    drawSwingLine(lineY(P.lineP), false);
+  } else if (state === 'lock') {
+    drawSwingLine(lineY(P.lineLockP), true);
+    ball(P.bx, P.by, BALL_R * ballScale(0));
+    if (now >= P.flyT) { go('fly'); }
+  } else if (state === 'fly') {
+    const t = (now - P.flyT) / (P.dur * 1000);
+    drawSwingLine(lineY(P.lineLockP), true);
+    // 궤적 잔상
+    for (let i = 1; i <= 3; i++) { const ts = t - i * 0.06; if (ts > 0) { ctx.globalAlpha = 0.25 / i; ball(P.bx, P.by, BALL_R * ballScale(ts)); } }
+    ctx.globalAlpha = 1;
+    ball(P.bx, P.by, BALL_R * ballScale(t));
+    // 타이밍 가이드: 접촉 직전 존 테두리 반짝
+    if (t > 0.88 && t < 1.08) rect(Z.x - 3, Z.y - 3, Z.w + 6, 1, '#ffd54a');
+    if (now > P.contactT + 130 && !P.swung) { P.swung = true; resolve({ tErr: 0, dy: 0, swung: false }); }
+  } else if (state === 'result') {
+    const u = clamp((now - tState) / 900, 0, 1);
+    drawSwingLine(lineY(P.lineLockP), true, res.swung && now - tState < 120);
+    resultBall(u);
+    if (now - tState > (res.type === 'hr' ? 2000 : 1500)) afterResult();
+  } else if (state === 'over') {
+    // 정지
+  }
+  if (flash > 0) { ctx.globalAlpha = flash * 0.6; rect(0, 0, W, H, '#fff7e6'); ctx.globalAlpha = 1; flash = Math.max(0, flash - 0.06); }
+  requestAnimationFrame(frame);
+}
+
+// ───────── 입력 ─────────
+addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter') submitScore(); return; }
+  if (e.code === 'Space' || e.key === 'Enter') {
+    e.preventDefault(); if (e.repeat) return;
+    if (state === 'over') return;
+    action(e.timeStamp || performance.now());
+  }
+});
+function tap(e) { e.preventDefault(); if (state === 'over') return; action(performance.now()); }
+$('swingBtn').addEventListener('pointerdown', tap);
+cv.addEventListener('pointerdown', tap);
+$('startBtn').addEventListener('click', () => { if (state === 'title') startGame(); });
+$('againBtn').addEventListener('click', () => { state = 'title'; startGame(); });
+el.submitBtn.addEventListener('click', submitScore);
+// 오버레이(시작 화면) 터치로도 시작
+el.startOv.addEventListener('pointerdown', e => { if (e.target.id !== 'startBtn' && state === 'title') { e.preventDefault(); startGame(); } });
+
+updateHud(); loadRank(); frame();
+})();
+</script>
+</body>
+</html>
